@@ -1389,60 +1389,16 @@ const shippingBillDate =
               )
 
 
-              if (
-                !isMissing(
-                  company.iec
-                )
-              ) {
-                setNormalValue(
-                  amountTable
-                    .rows?.[2]
-                    ?.cells?.[1],
-                  company.iec
-                )
-              }
 
 
-              if (
-                !isMissing(
-                  company.gstin
-                )
-              ) {
-                setNormalValue(
-                  amountTable
-                    .rows?.[3]
-                    ?.cells?.[1],
-                  company.gstin
-                )
-              }
 
 
-              if (
-                !isMissing(
-                  bank.code
-                )
-              ) {
-                setNormalValue(
-                  amountTable
-                    .rows?.[4]
-                    ?.cells?.[1],
-                  bank.code
-                )
-              }
 
 
-              if (
-                !isMissing(
-                  bank.account_number
-                )
-              ) {
-                setNormalValue(
-                  amountTable
-                    .rows?.[5]
-                    ?.cells?.[1],
-                  bank.account_number
-                )
-              }
+
+
+
+
             }
 
 

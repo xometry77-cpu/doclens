@@ -1337,113 +1337,17 @@ def build_excel_updates(payload):
     }
 
     # ========================================================
-    # OPTIONAL COMPANY DATA
+    # FIXED EXPORT INVOICE COMPANY DATA
     # ========================================================
-
-    if (
-        "iec"
-        in CELLS[
-            "invoice"
-        ]
-    ):
-        invoice_updates[
-            CELLS[
-                "invoice"
-            ][
-                "iec"
-            ]
-        ] = (
-            clean(
-                company.get(
-                    "iec"
-                )
-            )
-            or "AAGCD8689R"
-        )
-
-    if (
-        "gstin"
-        in CELLS[
-            "invoice"
-        ]
-    ):
-        invoice_updates[
-            CELLS[
-                "invoice"
-            ][
-                "gstin"
-            ]
-        ] = (
-            clean(
-                company.get(
-                    "gstin"
-                )
-            )
-            or "29AAGCD8689R1ZB"
-        )
-
-    if (
-        "bank_ad_code"
-        in CELLS[
-            "invoice"
-        ]
-    ):
-        invoice_updates[
-            CELLS[
-                "invoice"
-            ][
-                "bank_ad_code"
-            ]
-        ] = (
-            clean(
-                bank.get(
-                    "code"
-                )
-            )
-            or "6361504-8400009"
-        )
-
-    if (
-        "bank_account"
-        in CELLS[
-            "invoice"
-        ]
-    ):
-        invoice_updates[
-            CELLS[
-                "invoice"
-            ][
-                "bank_account"
-            ]
-        ] = (
-            clean(
-                bank.get(
-                    "account_number"
-                )
-            )
-            or "926030028134123"
-        )
-
-    if (
-        "bank_ifsc"
-        in CELLS[
-            "invoice"
-        ]
-    ):
-        invoice_updates[
-            CELLS[
-                "invoice"
-            ][
-                "bank_ifsc"
-            ]
-        ] = (
-            clean(
-                bank.get(
-                    "ifsc"
-                )
-            )
-            or "UTIB0001541"
-        )
+    invoice_updates.update({
+        "A19": "LUT/BOND NUMBER:      AD290926074504K",
+        "K41": "AD290926074504K",
+        CELLS["invoice"]["iec"]: "CXRPR4522C",
+        CELLS["invoice"]["gstin"]: "29CXRPR4522C1Z5",
+        CELLS["invoice"]["bank_ad_code"]: "02903GQ",
+        CELLS["invoice"]["bank_account"]: "76325010000046",
+        CELLS["invoice"]["bank_ifsc"]: "UBIN0907634",
+    })
 
     # If more than three products are present, the original
     # totals/bank/packing section is moved down by the same
@@ -1717,6 +1621,12 @@ def build_excel_updates(payload):
     )
 
     dhl_updates = {
+        # DOCLENS_DHL_FIXED_DETAILS
+        "E6": "CXRPR4522C",
+        "E8": "CXRPR4522C",
+        "E9": "29CXRPR4522C1Z5",
+        "E12": "AD290926074504K",
+        "E19": "02903GQ",
         CELLS[
             "dhl"
         ][
