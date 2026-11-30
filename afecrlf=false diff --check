@@ -1,0 +1,11 @@
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/excel_generator.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/CustomSheetViews.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/data/customViews.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/data/workbook.js', LF will be replaced by CRLF the next time Git touches it
+ .gitignore                          |   2 [32m+[m
+ backend/excel_generator.py          | 122 [32m+++++[m[31m-------------------------------[m
+ src/components/CustomSheetViews.jsx |  52 [32m++[m[31m-------------[m
+ src/data/customViews.js             |  24 [32m+++[m[31m----[m
+ src/data/workbook.js                |   2 [32m+[m[31m-[m
+ 5 files changed, 35 insertions(+), 167 deletions(-)
