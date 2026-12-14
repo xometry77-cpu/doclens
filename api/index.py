@@ -1438,6 +1438,39 @@ async def extract_invoice(
             pdf_bytes
         )
 
+        # XOMETRY_TRACK_NUMBER_AUTO_FILL
+        import re as tracking_re
+
+        tracking_candidates = set()
+
+        tracking_patterns = [
+            r"(?im)^\s*Track(?:ing)?\s*(?:Number|No\.?)\s*:\s*([0-9][0-9 \t-]{8,20}[0-9])\s*$",
+            r"(?im)^\s*(?:Air\s*Waybill|Waybill|AWB)\s*(?:Number|No\.?)?\s*[:\-]?\s*([0-9][0-9 \t-]{8,20}[0-9])\s*$",
+        ]
+
+        for pattern in tracking_patterns:
+            for match in tracking_re.finditer(
+                pattern, local_text or ""
+            ):
+                number = tracking_re.sub(
+                    r"[^0-9]", "", match.group(1)
+                )
+
+                if len(number) == 10:
+                    tracking_candidates.add(number)
+
+        if len(tracking_candidates) == 1:
+            tracking_number = next(
+                iter(tracking_candidates)
+            )
+
+            extracted.shipment.awb_number = tracking_number
+
+            if not extracted.shipment.shipping_bill_number:
+                extracted.shipment.shipping_bill_number = (
+                    tracking_number
+                )
+
         product_count = len(
             extracted.product.line_items
         )

@@ -2176,6 +2176,62 @@ const shippingBillDate =
 
 
         if (alumTable) {
+          // XOMETRY_DYNAMIC_METAL_TICKS
+          const metalSources = (lineItems || []).map(item =>
+            String(item?.material || '').trim() ||
+            String(item?.description || '').trim()
+          )
+
+          const aluminiumPattern = /aluminium|aluminum|\b6061\b|\b6082\b|\b7075\b|\b5083\b|\b(?:en\s*)?aw[-\s]?\d+|\bal[-\s]?mg/i
+          const steelPattern = /stainless|\bsteel\b|\baisi\b|\bsus\b|\b(?:ss\s*)?(?:304|316|321|410|430)l?\b|17[-\s]?4\s*ph|42crmo4|\bs235\b|\bs275\b|\bs355\b/i
+          const otherPattern = /\b(?:plastic|nylon|abs|peek|pom|ptfe|copper|brass|bronze|titanium|rubber)\b/i
+
+          const containsAluminium = metalSources.some(
+            value => aluminiumPattern.test(value)
+          )
+
+          const containsSteel = metalSources.some(
+            value => steelPattern.test(value)
+          )
+
+          const allMaterialsKnown =
+            metalSources.length > 0 &&
+            metalSources.every(value =>
+              aluminiumPattern.test(value) ||
+              steelPattern.test(value) ||
+              otherPattern.test(value)
+            )
+
+          const updateMetalTicks = (label, present) => {
+            const row = Array.from(alumTable.rows).find(
+              row => row.textContent.includes(label)
+            )
+
+            if (!row) return
+
+            const ticks = row.querySelectorAll('.checkline')
+
+            if (ticks.length !== 2) return
+
+            ticks[0].classList.toggle(
+              'checked', !present && allMaterialsKnown
+            )
+
+            ticks[1].classList.toggle(
+              'checked', present
+            )
+          }
+
+          updateMetalTicks(
+            'Does the product contain Aluminum?',
+            containsAluminium
+          )
+
+          updateMetalTicks(
+            'Does the product contain Steel?',
+            containsSteel
+          )
+
           const productRow =
             alumTable.querySelector(
               'td.blue.small'

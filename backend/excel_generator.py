@@ -1358,7 +1358,7 @@ def build_excel_updates(payload):
                     "iec"
                 )
             )
-            or "AAGCD8689R"
+            or "CXRPR4522C"
         )
 
     if (
@@ -1379,7 +1379,7 @@ def build_excel_updates(payload):
                     "gstin"
                 )
             )
-            or "29AAGCD8689R1ZB"
+            or "29CXRPR4522C1Z5"
         )
 
     if (
@@ -1400,7 +1400,7 @@ def build_excel_updates(payload):
                     "code"
                 )
             )
-            or "6361504-8400009"
+            or "02903GQ"
         )
 
     if (
@@ -1421,7 +1421,7 @@ def build_excel_updates(payload):
                     "account_number"
                 )
             )
-            or "926030028134123"
+            or "76325010000046"
         )
 
     if (
@@ -1442,13 +1442,17 @@ def build_excel_updates(payload):
                     "ifsc"
                 )
             )
-            or "UTIB0001541"
+            or "UBIN0907634"
         )
 
     # If more than three products are present, the original
     # totals/bank/packing section is moved down by the same
     # number of newly inserted product rows. Shift only those
     # static Invoice-sheet update references here.
+    # XOMETRY_INVOICE_LUT_FIX
+    invoice_updates["A19"] = "LUT/BOND NUMBER:      AD290926074504K"
+    invoice_updates["K41"] = "AD290926074504K"
+
     if extra_product_rows:
         invoice_updates = {
             shift_cell_reference(
@@ -1717,6 +1721,12 @@ def build_excel_updates(payload):
     )
 
     dhl_updates = {
+        "E19": "02903GQ",
+        "E12": "AD290926074504K",
+        "E9": "29CXRPR4522C1Z5",
+        "E8": "CXRPR4522C",
+        "E6": "CXRPR4522C",
+        "I34": "YEHOVA TECHNOLOGY",
         CELLS[
             "dhl"
         ][
@@ -2157,9 +2167,7 @@ def build_excel_updates(payload):
         ]:
             (
                 "Title       : "
-                f"{' '.join(first_title.split())}"
-                if first_title
-                else "Title       :"
+                f"{' '.join((build_product_description(first_item) or first_title or '').split())}"
             ),
 
         # SAME PDF DATE
@@ -2250,6 +2258,84 @@ def build_excel_updates(payload):
                 f"{hsn_text}"
             ),
     }
+
+
+    # XOMETRY_DYNAMIC_METAL_TICKS
+
+    updates[SHEETS["sdf"]]["C7"] = (
+        "We undertake that we will deliver to the bank name here in UNION BANK\n"
+        "the Foreign exchange representing the full export value of goods\n"
+        "on or before @SIX MONTHS in the manner prescribed in Rule 9\n"
+        "of the foreign Exchange regulation Rules, 1974."
+    )
+
+    aluminium_pattern = re.compile(
+        r"aluminium|aluminum|\b6061\b|\b6082\b|\b7075\b|\b5083\b|\b(?:en\s*)?aw[-\s]?\d+|\bal[-\s]?mg", re.I
+    )
+
+    steel_pattern = re.compile(
+        r"stainless|\bsteel\b|\baisi\b|\bsus\b|\b(?:ss\s*)?(?:304|316|321|410|430)l?\b|17[-\s]?4\s*ph|42crmo4|\bs235\b|\bs275\b|\bs355\b", re.I
+    )
+
+    other_pattern = re.compile(
+        r"\b(?:plastic|nylon|abs|peek|pom|ptfe|copper|brass|bronze|titanium|rubber)\b", re.I
+    )
+
+    metal_sources = [
+        clean(item.get("material")) or
+        clean(item.get("description")) or ""
+        for item in line_items
+    ]
+
+    contains_aluminium = any(
+        aluminium_pattern.search(value)
+        for value in metal_sources
+    )
+
+    contains_steel = any(
+        steel_pattern.search(value)
+        for value in metal_sources
+    )
+
+    all_materials_known = bool(metal_sources) and all(
+        aluminium_pattern.search(value) or
+        steel_pattern.search(value) or
+        other_pattern.search(value)
+        for value in metal_sources
+    )
+
+    def metal_tick_text(present):
+        no = "\u2611" if (
+            not present and all_materials_known
+        ) else "\u2610"
+
+        yes = "\u2611" if present else "\u2610"
+
+        return f"No {no} / Yes {yes}"
+
+    updates[SHEETS["alum"]]["A3"] = (
+        "1) Does the product contain Aluminum?    "
+        + metal_tick_text(contains_aluminium)
+        + "   (go to question 3)"
+        + "        According to the product this field is to be updated"
+    )
+
+    updates[SHEETS["alum"]]["A4"] = (
+        "2) Does the product contain Steel?    "
+        + metal_tick_text(contains_steel)
+        + "   (go to question 4)"
+        + "        According to the product this field is to be updated"
+    )
+
+
+    # XOMETRY_SCOMET_C8_ALIGNMENT
+    updates[SHEETS["scomet"]]["C8"] = (
+        "1. I/We have perused the list of Special Chemicals, "
+        "Organisms, Materials, Equipment and Technologies "
+        "(SCOMET) permitted for export as specified in "
+        "Appendix 3, Schedule 2 of ITC (HS) "
+        "(01.09.2004 - 31.03.2009)."
+    )
 
     return updates
 
@@ -3129,6 +3215,33 @@ def optimize_generated_row_heights(
                     height,
                     hidden=False,
                 )
+            )
+
+        # XOMETRY_ALUM_COMPLETE_TITLE_HEIGHT
+        title_reference = CELLS["alum"]["title"]
+        title_value = _smart_value(
+            changes.get(title_reference)
+        )
+
+        if title_value:
+            title_row = int(
+                re.search(r"(\d+)$", title_reference).group(1)
+            )
+
+            title_height = _smart_height(
+                title_value,
+                chars_per_line=75,
+                minimum=30,
+                maximum=409,
+                line_height=16,
+                padding=12,
+            )
+
+            xml_bytes = _smart_set_row_height(
+                xml_bytes,
+                title_row,
+                title_height,
+                hidden=False,
             )
 
         # DOC_PORT_ALUM_PRODUCT_DYNAMIC_HEIGHT_V1
