@@ -595,7 +595,7 @@ def parse_shipment(
     }
 
 
-def parse_invoice_locally(
+def _parse_invoice_legacy(
     text: str,
 ) -> dict:
 
@@ -768,3 +768,87 @@ def local_result_is_complete(
         return False
 
     return True
+
+# Flexible text-only fallback; successful legacy results remain untouched.
+def _normalize_invoice_labels(text):
+    aliases = [
+        (r"(?:Invoice\s+(?:No\.?|#|ID))", "Invoice Number"),
+        (r"(?:Invoice\s+Date|Date\s+of\s+Invoice|Invoice\s+Issued\s+Date)", "Invoice Issue Date"),
+        (r"(?:Purchase\s+Order\s+(?:No\.?|Number|#)|PO\s*(?:No\.?|Number|#))", "Purchase Order"),
+        (r"(?:Exporter|Shipper)(?:\s+of\s+record)?", "Shipper / Exporter of record"),
+        (r"Importer", "Importer of record"),
+        (r"(?:Consignee|Ship\s+to)", "Ship to / Consignee"),
+        (r"(?:Buyer|Bill\s+to)", "Sold to"),
+        (r"Invoice\s+Information", "Invoice details"),
+        (r"(?:Total|Grand\s+Total)", "Totals"),
+        (r"(?:Qty\.?|Quantity)", "Q-ty"),
+        (r"(?:Packing|Package\s+details)", "Packaging"),
+        (r"(?:Material\s+(?:Type|Grade|Specification))", "Material"),
+    ]
+    for pattern, label in aliases:
+        text = re.sub(r"(?im)(^|(?<=\s))" + pattern + r"[ \t]*:", lambda m: m.group(1) + label + ":", text)
+    text = re.sub(r"(?i)\b(?:Pos\.?|Position|Item\s+No\.?)\s+(?:Goods\s+description|Product\s+description|Item\s+description|Description\s+of\s+goods|Description)", "Pos. Goods description", text)
+    text = re.sub(r"(?i)\bPart\s*(?:No\.?|Number)\s*[:#]?\s*", "Part #", text)
+    return text
+
+
+def _flexible_products(text):
+    # Preserve line boundaries to distinguish position numbers from descriptions.
+    header = re.search(r"Pos\.\s*Goods\s+description", text, re.I)
+    if not header:
+        return []
+    body = text[header.end():]
+    body = re.split(r"(?im)^\s*Totals\s*:", body, maxsplit=1)[0]
+    body = re.sub(r"(?im)^\s*(?:--- PAGE \d+ ---|Commercial InvoiceFOR CUSTOMS USE ONLY)\s*$", "", body)
+    row = re.compile(
+        r"(?m)^\s*(?P<position>\d+)\s*\n"
+        r"(?P<description>(?:(?!\n\s*\d+\s*\n|Material\s*:).)+?)"
+        r"\s+Material\s*:\s*(?P<material>.*?)"
+        r"\s+(?P<weight>\d+(?:\.\d+)?)\s+(?P<hs>\d{6,12})"
+        r"\s+(?P<country>[A-Za-z][A-Za-z ]*?)\s+(?P<qty>\d+)"
+        r"\s+(?:US\s*\$|USD\s*\$?|\$)\s*(?P<unit>\d[\d,]*(?:\.\d+)?)"
+        r"\s+(?:US\s*\$|USD\s*\$?|\$)\s*(?P<total>\d[\d,]*(?:\.\d+)?)",
+        re.I | re.S,
+    )
+    items = []
+    for m in row.finditer(body):
+        desc = clean(m['description'])
+        part = re.match(r"Part\s*#\s*([^,\s]+)\s*,?\s*", desc or '', re.I)
+        if part:
+            desc = desc[part.end():]
+        material = clean(m['material'])
+        # Customs notes are not material grades; retain them in description.
+        split = re.split(r"(?i)\s+(?=Prototype for testing|Primary HTS:)", material or '', maxsplit=1)
+        material = normalize_material(split[0])
+        if len(split) > 1:
+            desc = (desc or '').rstrip(', ') + ', ' + split[1]
+        items.append(dict(part_number=part.group(1) if part else None,
+            description=deduplicate_description(desc), material=material,
+            net_weight_kg=float(m['weight']), hs_code=m['hs'], india_hsn=None,
+            india_hsn_code=None, country_of_origin=clean(m['country']),
+            quantity=int(m['qty']), currency_symbol='$',
+            unit_price=float(m['unit'].replace(',', '')),
+            position_price=float(m['total'].replace(',', ''))))
+    return items
+
+
+def parse_invoice_locally(text):
+    original = _parse_invoice_legacy(text)
+    normalized = _normalize_invoice_labels(text)
+    candidate = _parse_invoice_legacy(normalized)
+    expected = re.search(r"(?i)Totals:\s*(\d+)\s+(?:positions?|items?|lines?)", normalized)
+    count = int(expected.group(1)) if expected else None
+    existing = original['product']['line_items']
+    if local_result_is_complete(original) and (count is None or len(existing) == count):
+        return original
+    alternate = _flexible_products(normalized)
+    options = [candidate['product']['line_items'], alternate]
+    for items in options:
+        if len(items) > len(existing) and (count is None or len(items) == count):
+            existing = items
+    original['product']['line_items'] = existing
+    for section in ('invoice', 'exporter', 'importer', 'consignee', 'sold_to', 'shipment'):
+        for key, value in candidate[section].items():
+            if original[section].get(key) in (None, '') and value not in (None, ''):
+                original[section][key] = value
+    return original
