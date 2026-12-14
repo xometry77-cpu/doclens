@@ -28,3 +28,5 @@ backend/uploads/
 generated/
 uploads/
 .env.local
+
+.vercel/
