@@ -1204,6 +1204,351 @@ onBack,
     )
 
 
+
+  const handleDownloadPdf =
+    useCallback(
+      async () => {
+        if (
+          !documentData
+        ) {
+          showToast(
+            'No analyzed invoice data available.'
+          )
+
+          return
+        }
+
+
+        if (
+          generatingExcel
+        ) {
+          return
+        }
+
+
+        try {
+          setGeneratingExcel(
+            true
+          )
+
+
+          showToast(
+            'Preparing PDF download...'
+          )
+
+
+         
+          const editingElement =
+            customHostRef.current
+              ?.querySelector(
+                '[data-editing="true"]'
+              )
+
+          if (editingElement) {
+            editingElement.blur()
+          }
+
+          await new Promise(
+            (resolve) => {
+              window.requestAnimationFrame(
+                () => {
+                  window.requestAnimationFrame(
+                    resolve
+                  )
+                }
+              )
+            }
+          )
+
+          const currentDocumentData =
+            documentDataRef.current ||
+            documentData ||
+            {}
+
+          const latestManualEdits =
+            getLatestManualEdits?.() ||
+            {}
+
+          const latestExtracted = {
+            ...(
+              currentDocumentData
+                .extracted ||
+              {}
+            ),
+          }
+
+          Object.entries(
+            latestManualEdits
+          ).forEach(
+            ([
+              section,
+              sectionEdits,
+            ]) => {
+              if (
+                sectionEdits &&
+                typeof sectionEdits ===
+                  'object' &&
+                !Array.isArray(
+                  sectionEdits
+                )
+              ) {
+                latestExtracted[
+                  section
+                ] = {
+                  ...(
+                    latestExtracted[
+                      section
+                    ] ||
+                    {}
+                  ),
+
+                  ...sectionEdits,
+                }
+              } else {
+                latestExtracted[
+                  section
+                ] =
+                  sectionEdits
+              }
+            }
+          )
+
+          // DOCPORT_AWB_DOWNLOAD_SYNC_V1
+          //
+          // The DHL AWB field is contentEditable.
+          // Always capture the exact value currently visible
+          // in the preview before generating the workbook.
+          //
+          // This prevents the latest AWB edit from being lost
+          // when Download Excel is clicked immediately after
+          // entering the number.
+
+          const currentDhlTable =
+            document.querySelector(
+              '#fixedDhlView > .dhl-sheet-inner > table'
+            )
+
+          const currentAwbRow =
+            Array.from(
+              currentDhlTable?.rows || []
+            ).find(
+              (row) =>
+                row.textContent
+                  ?.toUpperCase()
+                  .includes(
+                    'DHL AIR WAYBILL NUMBER'
+                  )
+            )
+
+          const currentAwbCell =
+            currentAwbRow
+              ?.cells?.[1]
+
+          if (currentAwbCell) {
+
+            const currentAwbValue =
+              currentAwbCell
+                .innerText
+                .trim()
+
+            latestExtracted.shipment = {
+              ...(
+                latestExtracted.shipment ||
+                {}
+              ),
+
+              awb_number:
+                currentAwbValue,
+
+              // DOCPORT_AWB_DOWNLOAD_SHIPPING_BILL_SYNC_V1
+              //
+              // Use the same DHL AWB value anywhere
+              // the workbook needs Shipping Bill No.
+              shipping_bill_number:
+                currentAwbValue,
+            }
+          }
+
+
+          const latestDocumentData = {
+            ...currentDocumentData,
+
+            extracted:
+              latestExtracted,
+          }
+
+ const response =
+            await fetch(
+              `${API_BASE_URL}/api/documents/generate-pdf`,
+
+              {
+                method:
+                  'POST',
+
+                headers: {
+                  'Content-Type':
+                    'application/json',
+                },
+
+                body:
+                  JSON.stringify(
+                    latestDocumentData
+                  ),
+              }
+            )
+
+
+          if (
+            !response.ok
+          ) {
+            let errorMessage =
+              'PDF generation failed.'
+
+
+            const contentType =
+              response.headers.get(
+                'content-type'
+              ) || ''
+
+
+            try {
+              if (
+                contentType.includes(
+                  'application/json'
+                )
+              ) {
+                const errorData =
+                  await response.json()
+
+
+                errorMessage =
+                  errorData
+                    ?.detail ||
+
+                  errorData
+                    ?.message ||
+
+                  errorMessage
+              } else {
+                const errorText =
+                  await response.text()
+
+
+                if (
+                  errorText
+                ) {
+                  errorMessage =
+                    errorText
+                }
+              }
+            } catch {
+              // Keep normal message.
+            }
+
+
+            throw new Error(
+              errorMessage
+            )
+          }
+
+
+          const blob =
+            await response.blob()
+
+
+          if (
+            !blob ||
+            blob.size === 0
+          ) {
+            throw new Error(
+              'Backend returned an empty PDF file.'
+            )
+          }
+
+
+          const fileName =
+            getDownloadFileName(
+              response
+            )
+
+
+          const url =
+            window.URL
+              .createObjectURL(
+                blob
+              )
+
+
+          const link =
+            document
+              .createElement(
+                'a'
+              )
+
+
+          link.href =
+            url
+
+          link.download =
+            (fileName || 'Export_Documents.xlsx').replace(/\.xlsx$/i, '.pdf')
+
+
+          document.body
+            .appendChild(
+              link
+            )
+
+
+          link.click()
+
+          link.remove()
+
+
+          window.setTimeout(
+            () => {
+              window.URL
+                .revokeObjectURL(
+                  url
+                )
+            },
+
+            1000
+          )
+
+
+          showToast(
+            'PDF downloaded.'
+          )
+        } catch (
+          error
+        ) {
+          console.error(
+            'Download PDF error:',
+
+            error
+          )
+
+
+          showToast(
+            error?.message ||
+              'Unable to download PDF.'
+          )
+        } finally {
+          setGeneratingExcel(
+            false
+          )
+        }
+      },
+
+      [
+        documentData,
+        generatingExcel,
+        showToast,
+        getDownloadFileName,
+      ]
+    )
+
+
   // =========================================================
   // PAGE
   // =========================================================
@@ -1319,6 +1664,34 @@ onBack,
               generatingExcel
                 ? 'Preparing Download...'
                 : 'Download Excel'
+            }
+          </button>
+
+          <button
+            className="btn download"
+            type="button"
+            onClick={
+              handleDownloadPdf
+            }
+            disabled={
+              generatingExcel
+            }
+            style={{
+              opacity:
+                generatingExcel
+                  ? 0.7
+                  : 1,
+
+              cursor:
+                generatingExcel
+                  ? 'wait'
+                  : 'pointer',
+            }}
+          >
+            {
+              generatingExcel
+                ? 'Preparing Download...'
+                : 'Download PDF'
             }
           </button>
         </div>

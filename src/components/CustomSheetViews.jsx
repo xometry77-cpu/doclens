@@ -2223,7 +2223,7 @@ const shippingBillDate =
           }
 
           updateMetalTicks(
-            'Does the product contain Aluminum?',
+            'Does the product contain Aluminium?',
             containsAluminium
           )
 
@@ -2323,6 +2323,18 @@ const shippingBillDate =
           }
 
 
+          // XOMETRY_DYNAMIC_METAL_LABELS
+          const steelOnly = containsSteel && !containsAluminium
+          const metalLabel = steelOnly ? 'Steel' : 'Aluminium'
+          const metalWeightKey = steelOnly
+            ? 'steel_content_weight_kg'
+            : 'aluminium_content_weight_kg'
+          const metalValueKey = steelOnly
+            ? 'steel_content_value'
+            : 'aluminium_content_value'
+          const singleMetal = allMaterialsKnown &&
+            containsSteel !== containsAluminium
+
           const weightRow =
             findRow(
               alumTable,
@@ -2348,7 +2360,7 @@ const shippingBillDate =
 
             cell.appendChild(
               document.createTextNode(
-                '3) Full weight of the product  '
+                `${steelOnly ? '4' : '3'}) Full weight of the product  `
               )
             )
 
@@ -2382,7 +2394,7 @@ const shippingBillDate =
 
             cell.appendChild(
               document.createTextNode(
-                ' kg\nAluminum content weight  '
+                ` kg\n${metalLabel} content weight  `
               )
             )
 
@@ -2401,12 +2413,12 @@ const shippingBillDate =
             bindField(
               aluminiumWeightSpan,
               !isMissing(
-                shipment.aluminium_content_weight_kg
+                shipment[metalWeightKey]
               )
-                ? shipment.aluminium_content_weight_kg
-                : totalNetWeight,
+                ? shipment[metalWeightKey]
+                : (singleMetal ? totalNetWeight : ''),
               'shipment',
-              'aluminium_content_weight_kg',
+              metalWeightKey,
               {
                 parse:
                   cleanNumber,
@@ -2490,7 +2502,7 @@ const shippingBillDate =
 
             cell.appendChild(
               document.createTextNode(
-                ' usd\nValue of the Aluminum content  '
+                ` usd\nValue of the ${metalLabel} content  `
               )
             )
 
@@ -2509,12 +2521,12 @@ const shippingBillDate =
             bindField(
               aluminiumValueSpan,
               !isMissing(
-                shipment.aluminium_content_value
+                shipment[metalValueKey]
               )
-                ? shipment.aluminium_content_value
-                : totalAmount,
+                ? shipment[metalValueKey]
+                : (singleMetal ? totalAmount : ''),
               'shipment',
-              'aluminium_content_value',
+              metalValueKey,
               {
                 display:
                   (value) =>
@@ -2542,6 +2554,43 @@ const shippingBillDate =
               'pre-line'
           }
 
+
+          // XOMETRY_ALL_METAL_WORDINGS
+          if (containsSteel !== containsAluminium) {
+            const materialLabels = [
+              /(?:Aluminum|Aluminium|Steel) Primary Country of Smelt/gi,
+              /(?:Aluminum|Aluminium|Steel) Secondary Country of Smelt/gi,
+              /(?:Aluminum|Aluminium|Steel) Country of Cast/gi,
+              /(?:Aluminum|Aluminium|Steel) content weight/gi,
+              /Value of the (?:Aluminum|Aluminium|Steel) content/gi,
+              /(?:Aluminum|Aluminium|Steel) Melt\/Pour Country/gi,
+            ]
+
+            const walker = document.createTreeWalker(
+              alumTable,
+              NodeFilter.SHOW_TEXT
+            )
+
+            let node
+
+            while ((node = walker.nextNode())) {
+              let text = node.nodeValue
+
+              for (const pattern of materialLabels) {
+                text = text.replace(
+                  pattern,
+                  match => match.replace(
+                    /Aluminum|Aluminium|Steel/i,
+                    metalLabel
+                  )
+                )
+              }
+
+              if (text !== node.nodeValue) {
+                node.nodeValue = text
+              }
+            }
+          }
 
           const completedRow =
             findRow(

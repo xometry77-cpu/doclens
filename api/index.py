@@ -1623,3 +1623,27 @@ async def generate_document(
                 f"{exc}"
             ),
         )
+
+@app.post("/api/documents/generate-pdf", dependencies=[Depends(require_auth)])
+def generate_pdf_document(payload: dict):
+    from pdf_export import workbook_to_pdf
+    output_path = None
+    try:
+        output_path = Path(generate_excel(payload))
+        if not output_path.is_file():
+            raise FileNotFoundError("Generated workbook missing")
+        pdf = workbook_to_pdf(output_path)
+        if not pdf.startswith(b"%PDF-"):
+            raise ValueError("Invalid PDF output")
+        from urllib.parse import quote
+        return Response(content=pdf, media_type="application/pdf", headers={
+            "Content-Disposition": "attachment; filename*=UTF-8''" + quote(output_path.with_suffix('.pdf').name, safe=''),
+            "Cache-Control": "no-store",
+        })
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("PDF export failed")
+        raise HTTPException(status_code=500, detail="PDF generation failed.")
+    finally:
+        if output_path is not None:
+            output_path.unlink(missing_ok=True)

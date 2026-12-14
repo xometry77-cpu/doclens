@@ -1911,8 +1911,8 @@ def build_excel_updates(payload):
             "shipping_bill_declaration"
         ]:
             (
-                "We here by declare that we are the SELLER / CONSIGNOR of the goods\\n"
-                "in Respect of which this declaration made and that particulars given to shipping Bill\\n"
+                "We here by declare that we are the SELLER / CONSIGNOR of the goods "
+                "in Respect of which this declaration made and that particulars given to shipping Bill "
                 f"No: {shipping_bill or ''} Date {shipping_date_slash or ''} are true and that :"
             ),
     }
@@ -1989,38 +1989,108 @@ def build_excel_updates(payload):
     # 5. ALUMINIUM / STEEL
     # ========================================================
 
+    # XOMETRY_DYNAMIC_METAL_LABELS
+    import re as metal_re
+
+    aluminium_pattern = metal_re.compile(
+        r"aluminium|aluminum|\b6061\b|\b6082\b|\b7075\b|"
+        r"\b5083\b|\b(?:en\s*)?aw[-\s]?\d+|\bal[-\s]?mg",
+        metal_re.I,
+    )
+
+    steel_pattern = metal_re.compile(
+        r"stainless|\bsteel\b|\baisi\b|\bsus\b|"
+        r"\b304l?\b|\b316l?\b|\b321\b|\b410\b|\b430\b|"
+        r"17[-\s]?4\s*ph|42crmo4|\bs235\b|\bs275\b|\bs355\b|"
+        r"\bss\s*(?:304|316)l?\b",
+        metal_re.I,
+    )
+
+    material_sources = [
+        " ".join(
+            str(item.get(key) or "")
+            for key in ("material", "description")
+        )
+        for item in line_items
+    ]
+
+    contains_aluminium = any(
+        aluminium_pattern.search(source)
+        for source in material_sources
+    )
+
+    contains_steel = any(
+        steel_pattern.search(source)
+        for source in material_sources
+    )
+
+    steel_only = contains_steel and not contains_aluminium
+    metal_label = "Steel" if steel_only else "Aluminium"
+    question_number = "4" if steel_only else "3"
+
+    weight_key = (
+        "steel_content_weight_kg"
+        if steel_only else "aluminium_content_weight_kg"
+    )
+
+    value_key = (
+        "steel_content_value"
+        if steel_only else "aluminium_content_value"
+    )
+
+    single_metal = bool(material_sources) and all(
+        bool(aluminium_pattern.search(source)) !=
+        bool(steel_pattern.search(source))
+        for source in material_sources
+    ) and contains_aluminium != contains_steel
+
+    def declaration_number(value, fallback=None):
+        if value is None or value == "":
+            return fallback
+        try:
+            number = float(str(value).replace(",", ""))
+            if not (0 <= number < float("inf")):
+                raise ValueError("Invalid declaration amount")
+            return number
+        except (TypeError, ValueError):
+            raise ValueError("Invalid metal declaration value")
+
+    full_weight = declaration_number(
+        shipment.get("full_product_weight_kg"),
+        total_net_weight,
+    )
+
+    metal_weight = declaration_number(
+        shipment.get(weight_key),
+        full_weight if single_metal else None,
+    )
+
+    metal_value = declaration_number(
+        shipment.get(value_key),
+        total_value if single_metal else None,
+    )
+
+    def weight_suffix(value):
+        return f" {value:g} kg" if value is not None else ""
+
+    def value_suffix(value):
+        return (
+            f" {value:.2f} {currency.lower()}"
+            if value is not None else ""
+        )
+
     weight_text = (
-        (
-            "3) Full weight of the product "
-            f"{total_net_weight:g} kg"
-            "\n"
-            "Aluminum content weight "
-            f"{total_net_weight:g} kg"
-        )
-        if total_net_weight is not None
-        else (
-            "3) Full weight of the product"
-            "\n"
-            "Aluminum content weight"
-        )
+        f"{question_number}) Full weight of the product"
+        + weight_suffix(full_weight)
+        + f"\n{metal_label} content weight"
+        + weight_suffix(metal_weight)
     )
 
     value_text = (
-        (
-            "Total Value of the product "
-            f"{total_value:.2f} "
-            f"{currency.lower()}"
-            "\n"
-            "Value of the Aluminum content "
-            f"{total_value:.2f} "
-            f"{currency.lower()}"
-        )
-        if total_value is not None
-        else (
-            "Total Value of the product"
-            "\n"
-            "Value of the Aluminum content"
-        )
+        "Total Value of the product"
+        + value_suffix(total_value)
+        + f"\nValue of the {metal_label} content"
+        + value_suffix(metal_value)
     )
 
     # AlumSteel short product summary for downloaded Excel.
@@ -2182,6 +2252,31 @@ def build_excel_updates(payload):
             ),
     }
 
+    # XOMETRY_ALL_METAL_WORDINGS
+    if contains_steel != contains_aluminium:
+        updates[SHEETS["alum"]].update({
+            "A8": (
+                f"{metal_label} Primary Country of Smelt"
+                "        INDIA"
+            ),
+            "A9": (
+                f"{metal_label} Secondary Country of Smelt"
+                "      INDIA"
+            ),
+            "A10": (
+                f"{metal_label} Country of Cast"
+                "      INDIA"
+            ),
+            "A11": (
+                "4) Full weight of the product\n"
+                f"{metal_label} content weight\n"
+                "Total Value of the product\n"
+                f"Value of the {metal_label} content\n"
+                f"{metal_label} Melt/Pour Country"
+                "      INDIA"
+            ),
+        })
+
     # ========================================================
     # 6. SCOMET
     # ========================================================
@@ -2314,7 +2409,7 @@ def build_excel_updates(payload):
         return f"No {no} / Yes {yes}"
 
     updates[SHEETS["alum"]]["A3"] = (
-        "1) Does the product contain Aluminum?    "
+        "1) Does the product contain Aluminium?    "
         + metal_tick_text(contains_aluminium)
         + "   (go to question 3)"
         + "        According to the product this field is to be updated"
@@ -3246,7 +3341,7 @@ def optimize_generated_row_heights(
 
         # DOC_PORT_ALUM_PRODUCT_DYNAMIC_HEIGHT_V1
         # ----------------------------------------------------
-        # ALUMINUM / STEEL DERIVATIVES PRODUCT BOX
+        # ALUMINIUM / STEEL DERIVATIVES PRODUCT BOX
         #
         # Layout:
         #

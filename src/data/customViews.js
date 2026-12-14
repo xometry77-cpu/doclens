@@ -2440,7 +2440,7 @@
           class="title-sub"
           colspan="2"
         >
-          Aluminum / Steel derivatives
+          Aluminium / Steel derivatives
         </td>
       </tr>
 
@@ -2469,7 +2469,7 @@
       <tr>
 
         <td colspan="2">
-          1) Does the product contain Aluminum?
+          1) Does the product contain Aluminium?
 
           No
           <span class="checkline"></span>
@@ -2527,7 +2527,7 @@
           3) Full weight of the product
           0.87 kg
           <br>
-          Aluminum content weight
+          Aluminium content weight
           0.87 kg
         </td>
 
@@ -2543,7 +2543,7 @@
           Total Value of the product
           145.44 usd
           <br>
-          Value of the Aluminum content
+          Value of the Aluminium content
           145.44 usd
         </td>
 
@@ -2552,7 +2552,7 @@
 
       <tr>
         <td colspan="2">
-          Aluminum Primary Country of Smelt
+          Aluminium Primary Country of Smelt
           <span style="display:inline-block;min-width:110px"></span>
           INDIA
         </td>
@@ -2561,7 +2561,7 @@
 
       <tr>
         <td colspan="2">
-          Aluminum Secondary Country of Smelt
+          Aluminium Secondary Country of Smelt
           <span style="display:inline-block;min-width:78px"></span>
           INDIA
         </td>
@@ -2570,7 +2570,7 @@
 
       <tr>
         <td colspan="2">
-          Aluminum Country of Cast
+          Aluminium Country of Cast
           INDIA
         </td>
       </tr>
